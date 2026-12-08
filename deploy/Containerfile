@@ -1,0 +1,32 @@
+# SS Associates CRM image: Frappe v16 + Frappe CRM + the ss_crm app (real-estate setup).
+# Built on the server from /opt/ssassociates-frappe/src (see server-deploy.sh), following frappe_docker's layout:
+# build the bench in frappe/build, run it on frappe/base. The first stage is identical to the Akadi Club image's,
+# so Docker can reuse that cached Frappe layer.
+ARG FRAPPE_IMAGE_TAG=v16.60.2
+
+FROM frappe/build:${FRAPPE_IMAGE_TAG} AS bench
+ARG FRAPPE_BRANCH=version-16
+USER frappe
+RUN bench init --frappe-branch=${FRAPPE_BRANCH} --frappe-path=https://github.com/frappe/frappe \
+      --no-procfile --no-backups --skip-redis-config-generation --verbose /home/frappe/frappe-bench \
+ && cd /home/frappe/frappe-bench && echo "{}" > sites/common_site_config.json
+# Frappe CRM, pinned to a release for Frappe v16
+ARG CRM_REF=v16.5.1
+RUN cd /home/frappe/frappe-bench && bench get-app --branch ${CRM_REF} crm https://github.com/frappe/crm
+
+FROM frappe/base:${FRAPPE_IMAGE_TAG}
+USER frappe
+COPY --from=bench --chown=1000:0 /home/frappe/frappe-bench /home/frappe/frappe-bench
+WORKDIR /home/frappe/frappe-bench
+
+# ss_crm has no JS to compile: linking its public/ folder into assets is all "bench build" would do.
+COPY --chown=1000:0 ss_crm apps/ss_crm
+RUN find apps/ss_crm -name "._*" -delete \
+ && ./env/bin/pip install --no-cache-dir --no-deps -e apps/ss_crm \
+ && ls -1 apps > sites/apps.txt \
+ && ln -sfn /home/frappe/frappe-bench/apps/ss_crm/ss_crm/public sites/assets/ss_crm
+
+VOLUME ["/home/frappe/frappe-bench/sites", "/home/frappe/frappe-bench/sites/assets", "/home/frappe/frappe-bench/logs"]
+CMD ["/home/frappe/frappe-bench/env/bin/gunicorn", "--chdir=/home/frappe/frappe-bench/sites", "--bind=0.0.0.0:8000", \
+     "--threads=4", "--workers=2", "--worker-class=gthread", "--worker-tmp-dir=/dev/shm", "--timeout=120", "--preload", \
+     "frappe.app:application"]

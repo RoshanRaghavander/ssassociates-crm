@@ -1,0 +1,132 @@
+# SS Associates CRM (crm.ssassociates.info): Frappe CRM on the shared server. Its own MariaDB and Redis; every
+# container has a memory cap (~3 GB in total) so it can't starve the other apps. The host's Caddy
+# (indobase-caddy) proxies crm.ssassociates.info -> 127.0.0.1:4160, and ssassociates.info/api/lead -> the
+# ss_crm.api.web_enquiry method (adding the X-SS-Lead-Key header).
+name: ssassociates-frappe
+
+x-bench: &bench
+  image: ssassociates-frappe:latest
+  pull_policy: never
+  restart: unless-stopped
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+  depends_on:
+    configurator:
+      condition: service_completed_successfully
+
+services:
+  configurator:
+    image: ssassociates-frappe:latest
+    pull_policy: never
+    restart: on-failure
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host $$DB_HOST; bench set-config -gp db_port $$DB_PORT;
+        bench set-config -g redis_cache "redis://$$REDIS_CACHE"; bench set-config -g redis_queue "redis://$$REDIS_QUEUE";
+        bench set-config -g redis_socketio "redis://$$REDIS_QUEUE"; bench set-config -gp socketio_port $$SOCKETIO_PORT;
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      REDIS_CACHE: redis-cache:6379
+      REDIS_QUEUE: redis-queue:6379
+      SOCKETIO_PORT: "9000"
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_started
+      redis-queue:
+        condition: service_started
+    mem_limit: 256m
+
+  backend:
+    <<: *bench
+    mem_limit: 900m
+
+  queue:
+    <<: *bench
+    command: ["bench", "worker", "--queue", "long,default,short"]
+    mem_limit: 512m
+
+  scheduler:
+    <<: *bench
+    command: ["bench", "schedule"]
+    mem_limit: 256m
+
+  websocket:
+    <<: *bench
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    mem_limit: 192m
+
+  frontend:
+    <<: *bench
+    command: ["nginx-entrypoint.sh"]
+    depends_on:
+      backend:
+        condition: service_started
+      websocket:
+        condition: service_started
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: crm.ssassociates.info
+      CLIENT_MAX_BODY_SIZE: 25m
+      PROXY_READ_TIMEOUT: "120"
+      UPSTREAM_REAL_IP_ADDRESS: 172.16.0.0/12
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "on"
+    ports:
+      - "127.0.0.1:4160:8080"
+    mem_limit: 128m
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --innodb-buffer-pool-size=256M
+      - --performance-schema=OFF
+      - --max-connections=80
+    environment:
+      MARIADB_AUTO_UPGRADE: "1"
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?set in /opt/ssassociates-frappe/secrets.env}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    volumes:
+      - db-data:/var/lib/mysql
+    mem_limit: 640m
+
+  redis-cache:
+    image: redis:8.6-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    mem_limit: 128m
+
+  redis-queue:
+    image: redis:8.6-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "64mb", "--appendonly", "yes"]
+    volumes:
+      - redis-queue-data:/data
+    mem_limit: 96m
+
+volumes:
+  sites:
+    name: ssassociates-frappe_sites
+  logs:
+    name: ssassociates-frappe_logs
+  db-data:
+    name: ssassociates-frappe_db-data
+  redis-queue-data:
+    name: ssassociates-frappe_redis-queue-data

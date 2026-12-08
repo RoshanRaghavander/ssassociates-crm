@@ -1,0 +1,126 @@
+{
+ "doctype": "DocType",
+ "name": "Plot",
+ "module": "SS CRM",
+ "custom": 0,
+ "naming_rule": "By script",
+ "autoname": "",
+ "track_changes": 1,
+ "sort_field": "name",
+ "sort_order": "ASC",
+ "engine": "InnoDB",
+ "show_name_in_global_search": 1,
+ "search_fields": "project,status,street",
+ "title_field": "",
+ "description": "A plot in one of the SS Associates layouts.",
+ "fields": [
+  {
+   "fieldname": "project",
+   "label": "Project",
+   "fieldtype": "Select",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Brindhavan City\nIMPA City\nMango Estate\nFarm lands\nHill-view plots"
+  },
+  {
+   "fieldname": "plot_no",
+   "label": "Plot no.",
+   "fieldtype": "Int",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "options": "Available\nOn hold\nSold",
+   "default": "Available",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "size_sqft",
+   "label": "Size (sq ft)",
+   "fieldtype": "Int",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "facing",
+   "label": "Facing",
+   "fieldtype": "Select",
+   "options": "\nNorth\nSouth\nEast\nWest",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "street",
+   "label": "Street",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "section_price",
+   "fieldtype": "Section Break",
+   "label": "Price and notes"
+  },
+  {
+   "fieldname": "price",
+   "label": "Price (internal)",
+   "fieldtype": "Currency",
+   "options": "INR"
+  },
+  {
+   "fieldname": "notes",
+   "label": "Notes",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "delete": 0,
+   "report": 1,
+   "export": 0,
+   "print": 1,
+   "share": 0,
+   "email": 1
+  }
+ ],
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-01 10:00:00.000000",
+ "modified": "2026-12-01 10:00:00.000000",
+ "idx": 0,
+ "docstatus": 0
+}
